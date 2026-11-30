@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.campussplit.core.Policy
+import app.campussplit.core.ShanlianSlot
 import app.campussplit.vpn.NetworkProbe
 import app.campussplit.vpn.VpnPhase
 import app.campussplit.vpn.VpnRuntime
@@ -100,7 +101,14 @@ fun HomeScreen(
                 Text("当前网络", style = MaterialTheme.typography.titleMedium)
                 Text("Wi-Fi：$ssid")
                 Text("本机 IP：$localIp")
-                Text("节点：${selected?.name ?: "未选择"}")
+                Text(
+                    "节点：" + when {
+                        selected == null -> "未选择"
+                        ShanlianSlot.isIncomplete(selected.server, selected.port, selected.configJson) ->
+                            "${selected.name}（待填写，不会自动连接）"
+                        else -> selected.name
+                    },
+                )
                 Text("代理延迟（TCPing）：$latency")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = { model.refreshLatency() }) { Text("重新测延迟") }

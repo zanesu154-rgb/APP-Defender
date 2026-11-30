@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.campussplit.core.NodeCodec
+import app.campussplit.core.ShanlianSlot
 import app.campussplit.core.ParsedNode
 import app.campussplit.vpn.HitKind
 import app.campussplit.vpn.VpnRuntime
@@ -76,7 +77,7 @@ fun NodesScreen(model: MainViewModel, modifier: Modifier = Modifier) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("节点与日志", style = MaterialTheme.typography.headlineSmall)
-                Text("选择一个上游节点。严格代理流量只走这个节点，失败不会回退直连。")
+                Text("严格代理只走你填好的节点，失败不会回退直连。建议位「闪连 · 台北」没有预填服务器。")
                 Button(onClick = { showEditor = true }, modifier = Modifier.fillMaxWidth()) { Text("手动添加节点") }
                 OutlinedTextField(
                     value = paste,
@@ -103,17 +104,39 @@ fun NodesScreen(model: MainViewModel, modifier: Modifier = Modifier) {
             item { Text("还没有节点。") }
         }
         items(nodes, key = { it.id }) { node ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                RadioButton(selected = node.selected, onClick = { model.selectNode(node.id) })
-                Column(Modifier.weight(1f)) {
-                    Text(node.name)
-                    Text(
-                        "${node.protocol}  ${node.server}:${node.port}",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+            val incomplete = ShanlianSlot.isIncomplete(node.server, node.port, node.configJson)
+            if (incomplete) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = node.selected, onClick = { model.selectNode(node.id) })
+                            Column(Modifier.weight(1f)) {
+                                Text(node.name, style = MaterialTheme.typography.titleMedium)
+                                Text("待填写主机、端口和协议", style = MaterialTheme.typography.bodySmall)
+                            }
+                            IconButton(onClick = { model.deleteNode(node.id) }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "删除节点")
+                            }
+                        }
+                        Text(
+                            "建议先用这个位置。本应用是手机上的唯一 VPN，不能和闪连同时开。这里没有预填服务器：把闪连或 sing-box 分享链接贴到上面，或手动添加主机、端口和协议。这个条目不会自己连上。",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
-                IconButton(onClick = { model.deleteNode(node.id) }) {
-                    Icon(Icons.Filled.Delete, contentDescription = "删除节点")
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    RadioButton(selected = node.selected, onClick = { model.selectNode(node.id) })
+                    Column(Modifier.weight(1f)) {
+                        Text(node.name)
+                        Text(
+                            "${node.protocol}  ${node.server}:${node.port}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    IconButton(onClick = { model.deleteNode(node.id) }) {
+                        Icon(Icons.Filled.Delete, contentDescription = "删除节点")
+                    }
                 }
             }
         }
