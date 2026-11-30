@@ -76,40 +76,54 @@ fun RulesScreen(model: MainViewModel, onApply: () -> Unit, modifier: Modifier = 
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("分流规则", style = MaterialTheme.typography.headlineSmall)
-            Text("未命中流量的默认出口。选「走代理」时，这条默认规则同样锁死：代理失败就丢弃，不会悄悄改走直连。")
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = defaultPolicy == Policy.CAMPUS,
-                    onClick = { model.setDefaultPolicy(Policy.CAMPUS) },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                ) { Text("默认校园网") }
-                SegmentedButton(
-                    selected = defaultPolicy == Policy.PROXY,
-                    onClick = { model.setDefaultPolicy(Policy.PROXY) },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                ) { Text("默认代理（锁死）") }
-            }
-            Text(
-                if (editor == Policy.CAMPUS) {
-                    "强制走校园网：勾选的应用会 addDisallowedApplication，绕过 TUN 走物理 Wi-Fi；域名和 IP 在内核里走 direct，并用 Wi-Fi DNS 解析，不用 Fake-IP。"
-                } else {
-                    "强制走代理（锁死）：这些应用和域名只绑定 proxy。节点超时、断开或宕机时连接被丢弃，并记一条「拦截回退」。不会添加 direct 回退。"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                SegmentedButton(
-                    selected = editor == Policy.CAMPUS,
-                    onClick = { editor = Policy.CAMPUS },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                ) { Text("强制走校园网") }
-                SegmentedButton(
-                    selected = editor == Policy.PROXY,
-                    onClick = { editor = Policy.PROXY },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                ) { Text("强制走代理（锁死）") }
-            }
+                Text("分流规则", style = MaterialTheme.typography.headlineSmall)
+                Button(onClick = { model.applyReadyPreset() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("下载即可用")
+                }
+                Text(
+                    "写入中大校园网直连，以及需要境外网络的网站。只勾选本机已安装的应用，域名都会保存，之后可以改。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("未命中流量", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (defaultPolicy == Policy.PROXY) {
+                                "走代理。失败就丢弃，不会悄悄改走直连。"
+                            } else {
+                                "走校园网直连。"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Switch(
+                        checked = defaultPolicy == Policy.PROXY,
+                        onCheckedChange = { checked ->
+                            model.setDefaultPolicy(if (checked) Policy.PROXY else Policy.CAMPUS)
+                        },
+                    )
+                }
+                Text("正在编辑", style = MaterialTheme.typography.titleSmall)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(
+                        selected = editor == Policy.CAMPUS,
+                        onClick = { editor = Policy.CAMPUS },
+                        shape = SegmentedButtonDefaults.itemShape(0, 2),
+                    ) { Text("校园网直连") }
+                    SegmentedButton(
+                        selected = editor == Policy.PROXY,
+                        onClick = { editor = Policy.PROXY },
+                        shape = SegmentedButtonDefaults.itemShape(1, 2),
+                    ) { Text("强制代理") }
+                }
+                Text(
+                    if (editor == Policy.CAMPUS) {
+                        "勾选的应用绕过隧道，走校园 Wi-Fi。下面的域名也直接走校园网。"
+                    } else {
+                        "这些应用和域名只走代理。节点超时或断开时丢弃连接，并记一条拦截回退。"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
         }
         item {
@@ -156,25 +170,20 @@ fun RulesScreen(model: MainViewModel, onApply: () -> Unit, modifier: Modifier = 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             HorizontalDivider()
             Text("域名 / URL / CIDR", style = MaterialTheme.typography.titleMedium)
-            Text("预设可改。*.edu.cn 这类写法会匹配自身和子域名。URL 只取主机名。")
+            Text("可以继续增删。*.sysu.edu.cn 会匹配自身和子域名。URL 只取主机名。")
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("例如 *.edu.cn 或 10.0.0.0/8") },
+                label = { Text("例如 *.sysu.edu.cn 或 10.0.0.0/8") },
                 singleLine = true,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    if (draft.isNotBlank()) {
-                        model.addDomain(draft, editor)
-                        draft = ""
-                    }
-                }) { Text("添加") }
-                if (editor == Policy.CAMPUS) {
-                    OutlinedButton(onClick = { model.addPreset() }) { Text("填入校园网预设") }
+            Button(onClick = {
+                if (draft.isNotBlank()) {
+                    model.addDomain(draft, editor)
+                    draft = ""
                 }
-            }
+            }) { Text("添加") }
             }
         }
         items(visibleDomains, key = { it.id }) { rule ->

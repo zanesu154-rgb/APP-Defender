@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class InstalledApp(
     val packageName: String,
@@ -48,6 +49,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val apps: StateFlow<List<InstalledApp>> = _apps
 
     val uiMessages = messages
+    private val autoPresetAttempted = AtomicBoolean(false)
 
     init {
         refreshApps()
@@ -55,17 +57,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshApps() {
         viewModelScope.launch(Dispatchers.IO) {
-            val pm = getApplication<Application>().packageManager
-            val installed = pm.getInstalledApplications(PackageManager.GET_META_DATA)
-                .map { info ->
-                    InstalledApp(
-                        packageName = info.packageName,
-                        label = info.loadLabel(pm).toString(),
-                        system = info.flags and ApplicationInfo.FLAG_SYSTEM != 0,
-                    )
-                }
-                .sortedWith(compareBy({ it.label.lowercase() }, { it.packageName }))
+            val installed = loadInstalledApps()
             _apps.value = installed
+            if (autoPresetAttempted.compareAndSet(false, true) && repository.ruleTablesEmpty()) {
+                repository.applyReadyPreset(installed.associate { it.packageName to it.label })
+                flash("已填入「下载即可用」，可以继续改规则")
+            }
         }
     }
 
@@ -92,11 +89,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun addPreset() {
-        viewModelScope.launch {
-            repository.addPreset(Policy.CAMPUS)
-            flash("已填入校园网预设，可继续编辑或删除")
+    fun applyReadyPreset() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val installed = _apps.value.ifEmpty { loadInstalledApps() }.also { _apps.value = it }
+            val checked = repository.applyReadyPreset(installed.associate { it.packageName to it.label })
+            flash("已应用「下载即可用」。域名已写入，勾选了 $checked 个已安装应用。已有节点不会被覆盖。")
         }
+    }
+
+    private fun loadInstalledApps(): List<InstalledApp> {
+        val pm = getApplication<Application>().packageManager
+        return pm.getInstalledApplications(PackageManager.GET_META_DATA)
+            .map { info ->
+                InstalledApp(
+                    packageName = info.packageName,
+                    label = info.loadLabel(pm).toString(),
+                    system = info.flags and ApplicationInfo.FLAG_SYSTEM != 0,
+                )
+            }
+            .sortedWith(compareBy({ it.label.lowercase() }, { it.packageName }))
     }
 
     fun deleteDomain(id: Long) {

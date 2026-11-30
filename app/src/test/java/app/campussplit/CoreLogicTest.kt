@@ -7,6 +7,8 @@ import app.campussplit.core.DomainSpec
 import app.campussplit.core.NodeCodec
 import app.campussplit.core.Policy
 import app.campussplit.core.ProxyPiece
+import app.campussplit.core.ReadyPreset
+import app.campussplit.core.ShanlianSlot
 import app.campussplit.core.SplitPlan
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -23,6 +25,63 @@ import java.util.Base64
 
 class CoreLogicTest {
     private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun readyPresetHasCampusAndForeignRulesWithoutSecrets() {
+        assertTrue(ReadyPreset.campusDomains.containsAll(listOf("sysu.edu.cn", "*.sysu.edu.cn")))
+        assertEquals(".sysu.edu.cn", DomainRules.normalize("*.sysu.edu.cn")?.value)
+        assertEquals(".sysu.edu.cn", DomainRules.normalize("sysu.edu.cn")?.value)
+        val requiredProxy = listOf(
+            "chat.openai.com",
+            "chatgpt.com",
+            "openai.com",
+            "oaistatic.com",
+            "oaiusercontent.com",
+            "google.com",
+            "google.com.hk",
+            "gstatic.com",
+            "googleapis.com",
+            "gmail.com",
+            "youtube.com",
+            "youtu.be",
+            "googlevideo.com",
+            "ggpht.com",
+            "googleusercontent.com",
+            "github.com",
+            "twitter.com",
+            "x.com",
+            "t.co",
+            "facebook.com",
+            "instagram.com",
+            "whatsapp.com",
+            "telegram.org",
+            "t.me",
+            "wikipedia.org",
+            "netflix.com",
+            "disneyplus.com",
+        )
+        assertTrue(ReadyPreset.proxyDomains.containsAll(requiredProxy))
+        assertEquals(
+            setOf(
+                "com.openai.chatgpt",
+                "com.google.android.youtube",
+                "com.google.android.gm",
+                "com.google.android.googlequicksearchbox",
+                "com.google.android.apps.maps",
+                "com.google.android.apps.bard",
+            ),
+            ReadyPreset.proxyApps.map { it.packageName }.toSet(),
+        )
+        assertTrue(ReadyPreset.campusApps.any { it.packageName == "com.tencent.mm" })
+        assertTrue(ReadyPreset.campusApps.any { it.packageName == "com.quark.browser" })
+        val joined = (ReadyPreset.campusDomains + ReadyPreset.proxyDomains).joinToString(" ")
+        assertFalse(joined.contains("://"))
+        assertFalse(joined.any { it == ':' })
+        assertEquals("闪连 · 台北", ShanlianSlot.NAME)
+        assertEquals("{}", ShanlianSlot.EMPTY_CONFIG)
+        assertTrue(ShanlianSlot.isIncomplete("", 0, "{}"))
+        assertFalse(ShanlianSlot.isIncomplete("203.0.113.8", 443, """{"type":"socks"}"""))
+    }
 
     @Test
     fun normalizesCampusPatterns() {

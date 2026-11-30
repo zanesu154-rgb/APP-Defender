@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
+import app.campussplit.core.ShanlianSlot
 import app.campussplit.ui.MainScreen
 import app.campussplit.ui.MainViewModel
 import app.campussplit.ui.theme.CampusSplitTheme
@@ -51,8 +52,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestStart() {
-        if (model.selectedNode() == null) {
+        val node = model.selectedNode()
+        if (node == null) {
             model.flash("请先在「节点与日志」里添加并选择一个节点")
+            return
+        }
+        if (ShanlianSlot.isIncomplete(node.server, node.port, node.configJson)) {
+            model.flash("「${node.name}」还不能连接。请粘贴闪连或 sing-box 分享链接，或填写主机、端口和协议。")
             return
         }
         if (Build.VERSION.SDK_INT >= 33 &&
